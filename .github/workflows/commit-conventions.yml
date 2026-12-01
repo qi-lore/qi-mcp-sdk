@@ -1,15 +1,19 @@
 # CI for Principle IX (Git and Review Discipline): FR-037 and FR-038.
 #
-# Two independent gates run on every pull request, targeting any base branch:
+# Three independent gates run on every pull request, targeting any base branch:
 #
 #   1. Branch model — a feature branch must target `dev`; the integration
 #      branch `dev` must target `main`. Any other combination fails.
-#   2. Commit history — every non-merge commit the pull request introduces must
-#      be a single-line Conventional Commit. A commit with a body or footer is
-#      rejected because Principle IX forbids multi-line commit messages.
+#   2. Branch name — the head branch must follow Conventional Branch: a type
+#      (`feature`/`feat`, `bugfix`/`fix`, `hotfix`, `release`, `chore`) and a
+#      kebab-case description. AI-agent prefixes are rejected. Trunk branches
+#      (`main`, `dev`) are exempt.
+#   3. Commit history — every non-merge commit the pull request introduces must
+#      be a Conventional Commit with a full (non-empty) body, as Principle IX
+#      requires.
 #
 # The checks are plain shell over `git` rather than a third-party commit-lint
-# action: no published action enforces the "single-line only" half, and a
+# action: no published action enforces the "full body required" half, and a
 # self-contained script cannot change behaviour underneath a green run.
 # `actions/checkout` is pinned to the same exact release as ci.yml.
 
@@ -51,6 +55,27 @@ jobs:
           fi
           echo "branch model OK: '$HEAD_REF' -> '$BASE_REF'"
 
+      - name: Enforce Conventional Branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          # Trunk branches are exempt: they carry no type prefix.
+          if [ "$HEAD_REF" = "main" ] || [ "$HEAD_REF" = "dev" ]; then
+            echo "trunk branch '$HEAD_REF' — name check skipped"
+            exit 0
+          fi
+          # Conventional Branch: <type>/<kebab-case description>. The description
+          # is lowercase alphanumerics joined by single `-` or `.` separators —
+          # no leading/trailing or doubled separators. AI-agent prefixes are not
+          # in the type set, so they fail.
+          pattern='^(feature|feat|bugfix|fix|hotfix|release|chore)/[a-z0-9]+([.-][a-z0-9]+)*$'
+          if ! printf '%s' "$HEAD_REF" | grep -Eq "$pattern"; then
+            echo "::error::branch name violation: '$HEAD_REF' is not a Conventional Branch name (Principle IX)"
+            exit 1
+          fi
+          echo "branch name OK: '$HEAD_REF'"
+
       - name: Enforce Conventional Commits
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -77,8 +102,8 @@ jobs:
           while read -r sha; do
             subject=$(git log -1 --format=%s "$sha")
             body=$(git log -1 --format=%b "$sha")
-            if [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then
-              echo "::error::$sha: commit body present; commits must be single-line (Principle IX)"
+            if [ -z "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then
+              echo "::error::$sha: commit body is empty; a full body is required (Principle IX)"
               status=1
             fi
             if ! printf '%s' "$subject" | grep -Eq "$header"; then
@@ -87,4 +112,4 @@ jobs:
             fi
           done < <(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA")
           [ "$status" -eq 0 ] || exit 1
-          echo "all commits conform to Conventional Commits, single-line only"
+          echo "all commits conform to Conventional Commits with a full body"

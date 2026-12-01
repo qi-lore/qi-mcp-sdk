@@ -189,14 +189,19 @@ lands (T070, T073, T077, T081, T108, T112) — a fresh clone will not contain th
 
 ## Conventions that differ from defaults
 
-- **Commits: Conventional Commits AND single-line only.** Multi-line commit bodies are explicitly
-  forbidden (Principle IX). A one-line subject is the whole message. `.github/workflows/commit-conventions.yml`
-  enforces this on every pull request, and fails any feature branch not targeting `dev` or the
-  integration branch not targeting `main`.
-- Branches: feature branches from `main`; feature PRs target `dev`; only `dev → main` merges to
-  `main`. `main` and `dev` both exist locally; the feature branch is `001-go-mcp-sdk`.
-- **No `origin` remote is configured.** Only the Gitt agent may push. Prepare a push-ready commit
-  and ask the user to invoke it.
+- **Commits: Conventional Commits with a full body.** Strictly Conventional Commits, and every
+  commit carries a body stating what changed, why, and any non-obvious decision — an empty body is
+  rejected. Author multi-line messages with real newlines (`git commit -F -` heredoc); never an
+  escaped `\n` inside `-m`, which git writes literally. `.github/workflows/commit-conventions.yml`
+  enforces the message shape, the branch model, and the branch name on every pull request.
+- **Branches: Conventional Branch.** `main` is the mainline and `dev` the integration branch;
+  feature branches are cut from `main` and target `dev`; only `dev → main` merges to `main`. Names
+  follow Conventional Branch — a type (`feature`/`feat`, `bugfix`/`fix`, `hotfix`, `release`,
+  `chore`) plus a kebab-case description, lowercase, no AI-agent prefixes. SpecKit's numeric name is
+  superseded: the feature branch is `feature/001-go-mcp-sdk` (the spec directory stays
+  `001-go-mcp-sdk`).
+- **Push.** `origin` is `github.com:qi-lore/qi-mcp-sdk`. The TeamLead performs git/GitHub work
+  (branch, commit, push, PR) directly; Gitt is retired. The TeamLead never merges.
 - **Tests are mandatory and test-first** (Principle II, FR-036) — write the failing test, confirm
   it fails for the expected reason, then implement. Tests are not optional here.
 - **Never write diagnostics to stdout.** Under stdio, stdout carries the protocol. All diagnostics
