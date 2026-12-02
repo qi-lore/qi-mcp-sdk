@@ -27,12 +27,14 @@ credentials.json
 # user's
 notes/
 
-# Agents and spec artefacts — deliberately untracked so they can never enter the published
-# module zip (FR-033, NFR-008, SC-006). git archive only archives tracked files, so untracked
-# is the whole mechanism: no marker modules, no packaging step, no CI gate.
+# Agent configuration and the remaining spec artefacts — deliberately untracked so they cannot
+# enter the published module zip (FR-033, NFR-008, SC-006). git archive only archives tracked
+# files, so untracked is the whole mechanism: no marker modules, no packaging step, no CI gate.
+#
+# `specs/` is intentionally absent: the specification set is tracked in git (FR-033, R-002) so it
+# is reviewable as a repository diff. Tracking it also means it is carried in the module zip.
 .specify/
 .opencode/
-specs/
 docs/
 
 .pnpm-debug.log

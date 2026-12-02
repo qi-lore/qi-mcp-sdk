@@ -7,11 +7,13 @@ compile real packages instead of printing `"./..." matched no packages`. Progres
 the checkboxes of `specs/001-go-mcp-sdk/tasks.md`.
 
 **Picking up interrupted work?** Jump to [Resuming an interrupted task](#resuming-an-interrupted-task) —
-a fresh session has no memory of what the previous one did, and this repo hides progress from git.
+a fresh session has no memory of what the previous one did. The specification set (`specs/`) is
+tracked in git; the constitution and decision records (`.specify/`, `docs/`) are not.
 
 ## Source of truth
 
-Implementation is under way. The design lives in a place `git status` will not show you:
+Implementation is under way. The specification set is tracked in git (`specs/`); the constitution
+and decision records under `.specify/` and `docs/` are deliberately untracked:
 
 - `specs/001-go-mcp-sdk/` — `spec.md` (58 FR / 11 NFR / 15 SC), `plan.md`, `research.md` (R-001…R-019),
   `data-model.md`, `contracts/` (wire, core-api, transport, cli), `quickstart.md`, and
@@ -86,26 +88,30 @@ explicit `next task` / `rework` instruction.
 **Checkbox discipline.** Flip `[ ]` → `[x]` one task at a time, only after that task's tests pass.
 Never check a task you did not verify, and never batch-check a group.
 
-**Known gap.** The task report SC-010 requires has no repo-side home while the artifacts are
-untracked, and nothing persists it locally. If you find no trace of a previous report, you cannot
-recover what that agent concluded — re-derive it from the tree using step 3 and say so explicitly
-in your report. Do not create a new tracked state file to work around this; the untracked-artifact
-design is deliberate (see Gotcha 1).
+**SC-010's home.** Task reports live in `specs/001-go-mcp-sdk/progress.md`. With `specs/` now
+tracked (see Gotcha 1), that file is committed and the report is visible in the repository, not
+only in the PR thread. Earlier versions of this guide called this a "known gap" because `specs/`
+was untracked; that gap is closed. If a report seems missing, check
+`git log -- specs/001-go-mcp-sdk/progress.md` before assuming it was never written.
 
-## Gotcha 1 — `specs/`, `.specify/`, `.opencode/`, `docs/` are gitignored on purpose
+## Gotcha 1 — `.specify/`, `.opencode/`, `docs/` are gitignored on purpose
 
-`.gitignore` lines 33–36. This is deliberate and load-bearing:
+`.gitignore` (the artifact block near the end). This is deliberate and load-bearing:
 
 - The mechanism is *untracked ⇒ absent from `git archive` ⇒ absent from the published module zip*
   (FR-033, NFR-008, SC-006). Nothing else is needed.
 - **Do not** `git add -f` them, and do not "fix" this by tracking them.
+- **`specs/` is the exception, and it is tracked on purpose.** The specification set is committed
+  to git (FR-033, R-002) so it is reviewable as a repository diff; tracking it means it is carried
+  in the module zip. Do **not** re-add `specs/` to `.gitignore`.
 - **Do not** reintroduce `.gitattributes export-ignore` — it does not work: `cmd/go` appends
   `* -export-subst -export-ignore` to `$GIT_DIR/info/attributes` before running `git archive`,
   overriding tracked `.gitattributes`. **Do not** add nested marker `go.mod` files to artifact
   trees either. Both were implemented, measured against the real toolchain, and rejected; the
   evidence is in `research.md` R-002. Re-proposing either is a regression.
-- Consequence: no spec artifact is reviewable as a diff. Traceability runs through task reports
-  and PR descriptions instead (constitution 0.2.0).
+- Consequence: the **untracked** artifact trees are not reviewable as diffs, so their traceability
+  runs through task reports and PR descriptions; the tracked `specs/` tree is reviewable directly
+  (constitution 0.4.0).
 
 ## Gotcha 2 — the iteration protocol (expect this to differ from normal agent behaviour)
 
@@ -179,13 +185,14 @@ The `/Users/aiagent/go/bin/golangci-lint` v1 binary must not be used — see "Lo
 Artifact-scope check (SC-006), reproducible without tooling:
 
 ```bash
-git ls-tree -r --name-only <rev> -- specs .specify .opencode docs   # expect: no output
-git archive --format=tar <rev> | tar -tf - | grep -E '^(specs|\.specify|\.opencode|docs)/'   # expect: no match
+git ls-tree -r --name-only <rev> -- .specify .opencode docs   # expect: no output
+git archive --format=tar <rev> | tar -tf - | grep -E '^(\.specify|\.opencode|docs)/'   # expect: no match
 ```
 
-Everything outside the four untracked artifact directories is tracked. The empty directories
-(`internal/`, `adapters/*`, `config/`, `cmd/`) are not recordable by git until their first file
-lands (T070, T073, T077, T081, T108, T112) — a fresh clone will not contain them yet.
+Everything outside the three untracked artifact directories is tracked — including `specs/`, which
+is tracked on purpose. The empty directories (`internal/`, `adapters/*`, `config/`, `cmd/`) are not
+recordable by git until their first file lands (T070, T073, T077, T081, T108, T112) — a fresh clone
+will not contain them yet.
 
 ## Conventions that differ from defaults
 
@@ -224,8 +231,8 @@ lands (T070, T073, T077, T081, T108, T112) — a fresh clone will not contain th
 ## Open loose ends
 
 - `.pnpm-debug.log` sits in a Go repo. It is ignored now; still on disk. Harmless.
-- SC-010 ("task reports visible in the issue or PR thread") has no repo-side home while the
-  artifacts are untracked.
+- SC-010 ("task reports visible in the issue or PR thread") now has a repo-side home:
+  `specs/001-go-mcp-sdk/progress.md` is tracked (see Gotcha 1).
 
 ## SpecKit
 
