@@ -47,6 +47,8 @@ func (s *Server) dispatch(ctx context.Context, req *core.Request) (*core.Respons
 		return s.dispatchPromptsList(req)
 	case "prompts/get":
 		return s.dispatchPromptsGet(ctx, req)
+	case "server/discover":
+		return s.dispatchDiscover(req)
 	default:
 		return nil, core.ErrMethodNotFound
 	}
