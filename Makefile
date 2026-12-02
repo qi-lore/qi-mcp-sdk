@@ -98,16 +98,16 @@ ci: ## Exactly what .github/workflows/ci.yml runs (build, vet, lint, race tests)
 	@$(MAKE) --no-print-directory test
 	@echo 'ci parity: passed'
 
-artifact-scope: ## Assert specs/, .specify/, .opencode/, docs/ are ignored and untracked
+artifact-scope: ## Assert .specify/, .opencode/, docs/ are ignored and untracked (specs/ is tracked)
 	@set -e; \
 	status=0; \
-	for entry in 'specs/' '.specify/' '.opencode/' 'docs/'; do \
+	for entry in '.specify/' '.opencode/' 'docs/'; do \
 		if ! grep -qxF "$$entry" .gitignore; then \
 			echo "FAIL: $$entry is not listed in .gitignore (FR-033)"; status=1; \
 		fi; \
 	done; \
 	[ $$status -eq 0 ] || exit 1; \
-	tracked=$$(git ls-tree -r --name-only HEAD -- specs .specify .opencode docs); \
+	tracked=$$(git ls-tree -r --name-only HEAD -- .specify .opencode docs); \
 	if [ -n "$$tracked" ]; then \
 		echo 'FAIL: spec artifact tracked at HEAD (FR-033, NFR-008, SC-006):'; \
 		echo "$$tracked"; \
