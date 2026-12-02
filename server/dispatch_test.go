@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/qi-lore/qi-mcp-sdk/core"
@@ -281,5 +282,56 @@ func TestDispatchUnknownMethodYieldsMethodNotFound(t *testing.T) {
 				t.Fatalf("dispatch(%s) error = %v (%T), want errors.Is(err, core.ErrMethodNotFound)", method, err, err)
 			}
 		})
+	}
+}
+
+// TestDispatchHandlerErrorBecomesJSONRPCError is T046's own addition to T045's suite: it
+// pins dispatch's second half, the one T045 deliberately delegated here. A registered
+// handler that returns a non-nil error does not fail the request as a Go error — the request
+// was served, the handler ran — so the failure is converted into a correlated JSON-RPC 2.0
+// error response carrying core.CodeInternalError (-32603); wire-protocol.md Section 6 defines
+// -32603 as "the server failed unexpectedly while handling a dispatched request". The
+// response must carry no result (exactly one of result/error, V2), and its message must not
+// leak the handler's internal error text.
+func TestDispatchHandlerErrorBecomesJSONRPCError(t *testing.T) {
+	srv := New()
+
+	// The handler's own error text stands in for internals that must never reach the wire.
+	const internal = "handler-internal-detail"
+	handler := func(context.Context, *core.ToolCall) (*core.ToolResult, error) {
+		return nil, errors.New(internal)
+	}
+	if err := srv.RegisterTool(core.ToolDefinition{Name: "fail", InputSchema: validSchema()}, handler); err != nil {
+		t.Fatalf("RegisterTool(fail) = %v, want nil", err)
+	}
+
+	req := dispatchRequest("tools/call", `{"name":"fail","arguments":{},`+metaMember+`}`)
+	resp, err := srv.dispatch(context.Background(), req)
+	if err != nil {
+		t.Fatalf("dispatch returned the Go error %v, want a JSON-RPC error response", err)
+	}
+	if resp == nil {
+		t.Fatal("dispatch returned a nil response, want a JSON-RPC error response")
+	}
+	if resp.Error == nil {
+		t.Fatalf("response carries no error, want a JSON-RPC error object (result: %s)", resp.Result)
+	}
+	if resp.JSONRPC != "2.0" {
+		t.Errorf("response jsonrpc = %q, want %q", resp.JSONRPC, "2.0")
+	}
+	if !bytes.Equal(resp.ID, req.ID) {
+		t.Errorf("response id = %s, want the request id %s", resp.ID, req.ID)
+	}
+	if resp.Error.Code != core.CodeInternalError {
+		t.Errorf("error code = %d, want %d (core.CodeInternalError)", resp.Error.Code, core.CodeInternalError)
+	}
+	if len(resp.Result) != 0 {
+		t.Errorf("response carries a result %s alongside the error, want exactly one of result/error (V2)", resp.Result)
+	}
+	if resp.Error.Message == "" {
+		t.Error("error message is empty, want a non-empty message")
+	}
+	if strings.Contains(resp.Error.Message, internal) {
+		t.Errorf("error message %q leaks the handler's internal error", resp.Error.Message)
 	}
 }
