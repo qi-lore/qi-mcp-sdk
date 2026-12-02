@@ -4,4 +4,4 @@ Golang MCP SDK with no external dependencies
 
 ## Version
 
-v0.1.0
+v0.3.0
