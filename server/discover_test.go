@@ -313,3 +313,33 @@ func TestDiscoverRequiresNoInitializeHandshake(t *testing.T) {
 		t.Fatalf("discover on a fresh server carried no %q member (members: %v), want a result with no handshake performed", discoverMemberVersions, sortedKeys(result))
 	}
 }
+
+// TestDiscoverOnEmptyServerAdvertisesNoFeatures is T048's own addition, pinning on the wire the
+// case T047's Capabilities() table covers only in memory. A server with nothing registered must
+// answer server/discover with a present, empty capabilities object, so a client learns from the
+// result itself that the server offers no tools, resources, or prompts (FR-014: an absent member
+// means the feature is not offered; an empty object means none are). The result's _meta carries
+// the server identity as an object in every result (wire-protocol.md Section 3.2), so it is
+// asserted present here for the zero-value implementation a fresh server carries.
+func TestDiscoverOnEmptyServerAdvertisesNoFeatures(t *testing.T) {
+	srv := New() // no tool, resource, or prompt registered
+
+	result := discoverResult(t, srv)
+
+	rawCaps, ok := result[discoverMemberCapabilities]
+	if !ok {
+		t.Fatalf("discover result has no %q member (members: %v), want an (empty) capabilities object", discoverMemberCapabilities, sortedKeys(result))
+	}
+	caps := decodeObject(t, rawCaps)
+	if len(caps) != 0 {
+		t.Errorf("capabilities %v advertise a feature, want none: no tool, resource, or prompt is registered (FR-014)", sortedKeys(caps))
+	}
+
+	rawMeta, ok := result[discoverMemberMeta]
+	if !ok {
+		t.Fatalf("discover result has no %q member (members: %v)", discoverMemberMeta, sortedKeys(result))
+	}
+	if _, ok := decodeObject(t, rawMeta)[discoverMetaServerInfo]; !ok {
+		t.Errorf("result %q omits %q, want the server identity present in every result", discoverMemberMeta, discoverMetaServerInfo)
+	}
+}
