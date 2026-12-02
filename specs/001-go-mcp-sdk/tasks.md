@@ -118,11 +118,11 @@ Every task states the binding constraint verbatim from a data-model.md validatio
 
 - [x] T043 [P] [US1] Write failing unit tests in `server/register_test.go`: a name violating the MCP tool/prompt name rules fails with `*core.RegistrationError` whose `Reason` is `"invalid name"`; a duplicate fails with `Reason` `"duplicate name"`; for a resource "exactly one of `uri` / `uriTemplate`" must be set and uniqueness is keyed by the URI, not by `name`; in every failure case the previously registered feature remains registered and unchanged (FR-013, V6, V7, V8, SC-015)
 - [x] T044 [US1] Implement `server/server.go` and `server/register.go`: `Server`, `New(opts ...Option) *Server`, the options `WithEra`, `WithHooks`, `WithLogger`, `WithImplementation`, and `RegisterTool`/`RegisterResource`/`RegisterPrompt`, enforcing the MCP name rules per feature plus uniqueness and never rewriting, normalizing, or case-folding a caller-supplied name (FR-013, FR-014)
-- [ ] T045 [P] [US1] Write failing unit tests in `server/dispatch_test.go`: `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, and `prompts/get` each route to their registered handler and return a typed result; a call to a feature the server does not offer yields `-32601` (FR-015, V5)
+- [x] T045 [P] [US1] Write failing unit tests in `server/dispatch_test.go`: `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, and `prompts/get` each route to their registered handler and return a typed result; a call to a feature the server does not offer yields `-32601` (FR-015, V5). **Scope (user-approved, 2026-12-02):** the dispatch router's unserved-method default only; the capability-gating half of V5 is T048/T049 — see the "Phase 3 `-32601` scope decision" under Dependencies & Execution Order.
 - [ ] T046 [US1] Implement `server/dispatch.go`: routing and dispatch for the six methods, converting a handler's non-nil error into a JSON-RPC error response (FR-015, V5)
 - [ ] T047 [P] [US1] Write failing unit tests in `server/discover_test.go`: `server/discover` advertises capabilities derived from the current registrations, plus the T008-confirmed member names for the supported revision set and server identity, plus the required cache members `ttlMs`/`cacheScope`, with no prior `initialize` exchange (FR-004, FR-014)
 - [ ] T048 [US1] Implement `server/discover.go`: `Capabilities() core.ServerCapabilities` derived from registrations, and the `server/discover` handler (FR-004, FR-014)
-- [ ] T049 [P] [US1] Write failing unit tests in `server/validate_test.go`: a body that is not valid JSON yields `-32700`; a structurally invalid envelope yields `-32600`; a request missing either required `_meta` key yields `-32602`; an unknown or unadvertised method yields `-32601`; an unexpected handler failure yields `-32603`; a `_meta` protocol version that is not supported yields `CodeUnsupportedVersion` with `data.requested` and `data.supported`; and none of these is ever dispatched (FR-002, FR-005, FR-018, V1, V3)
+- [ ] T049 [P] [US1] Write failing unit tests in `server/validate_test.go`: a body that is not valid JSON yields `-32700`; a structurally invalid envelope yields `-32600`; a request missing either required `_meta` key yields `-32602`; an unknown or unadvertised method yields `-32601`; an unexpected handler failure yields `-32603`; a `_meta` protocol version that is not supported yields `CodeUnsupportedVersion` with `data.requested` and `data.supported`; and none of these is ever dispatched (FR-002, FR-005, FR-018, V1, V3). **Owns (user-approved, 2026-12-02):** the V5 capability-gating half (a feature the server does not offer → `-32601`), with T048 — see the "Phase 3 `-32601` scope decision" under Dependencies & Execution Order.
 - [ ] T050 [US1] Implement `server/validate.go`: malformed-request rejection with the correct JSON-RPC code, the required-`_meta` check before dispatch, and the unsupported-version answer carrying `requested` and `supported` (FR-002, FR-005, FR-018)
 - [ ] T051 [US1] Implement `server/serve.go`: `Handle(ctx context.Context, req *core.Request) (*core.Response, error)` satisfying `core.Handler`, and `Serve(ctx context.Context, t core.Transport) error` running the middleware chain from `WithHooks` on each request (FR-015, FR-016, FR-017)
 - [ ] T052 [P] [US1] Write the SC-011/SC-001 server-half integration test in `server/integration_test.go`: one registered tool served over `transport.Stdio`, driven by hand-written `tools/list` and `tools/call` frames, asserting valid `2026-07-28` JSON-RPC results (SC-011, SC-001, US1 Independent Test)
@@ -349,6 +349,27 @@ The execution order in this block is **T024 → T025 → T023**: write the MRTR 
 plain "ascending id within a phase" rule for T023 **only**: no task is renumbered, and no
 prerequisite placeholder is introduced (the T018–T021 precedent is followed; contrast T015's
 `type Era int` in `era.go`, deliberately avoided). T024 stays `[P]` and is unaffected.
+
+### Phase 3 `-32601` scope decision (T045 / T048 / T049)
+
+T045 ("a call to a feature the server does not offer yields `-32601`", FR-015, V5) and T049 ("an
+unknown or unadvertised method yields `-32601`") describe the same `-32601` outcome from two
+layers — the dispatch router and the pre-dispatch validate surface — while leaving V5's other
+clause, "an operation whose capability was not advertised is not dispatched", unassigned between
+them. That overlap blocked acceptance of T045: it was unclear whether the *capability*-gating half
+of V5 — a request for a feature the server does not offer *at all* (no prompts registered, so
+`prompts/get` and `prompts/list` are unadvertised; or `tools/call` naming an unregistered tool) —
+belongs to the dispatch router (T045/T046) or to the validate layer (T049).
+
+**Decision (user-approved, 2026-12-02): the dispatch layer pins only the unserved-method default;
+capability gating belongs to T048 and T049.** T045's tests pin the router's default for a method it
+has no handler for — reported with the typed `core.ErrMethodNotFound`, which is the stable contract
+(`-32601` is only its wire mapping, wire-protocol.md Section 6). V5's capability-gating clause is
+owned by **T048** (`Capabilities()`, derived from the current registrations) and **T049** (the
+validate surface that rejects an unknown or unadvertised method *before* dispatch). **T046 therefore
+implements the router default only and MUST NOT gate on advertised capabilities.** No task is
+renumbered; T045's scope is narrowed to its dispatch-layer half, and the affected task lines carry
+a pointer to this note.
 
 ### User story dependencies
 
