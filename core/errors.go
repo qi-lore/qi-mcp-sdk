@@ -102,6 +102,12 @@ func (e *AuthError) Error() string {
 	return fmt.Sprintf("core: authorization failure: %s", e.Reason)
 }
 
+// Is makes typed AuthError match the ErrAuth sentinel, so that
+// errors.Is(err, core.ErrAuth) holds for any *AuthError.
+func (e *AuthError) Is(target error) bool {
+	return target == ErrAuth
+}
+
 // joinVersions renders a supported-revision set for an error message. An empty set is
 // rendered as "(none)" rather than as an empty string, so the message stays readable.
 func joinVersions(versions []string) string {
